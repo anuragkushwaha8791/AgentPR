@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>MOOVING QC Portal</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>body{font-family:system-ui,Segoe UI,Roboto,sans-serif}th{position:sticky;top:0;background:#0f172a;color:#fff}.i{width:100%;padding:.5rem .7rem;border:1px solid #cbd5e1;border-radius:.6rem;font-size:.85rem;background:#fff}.b{padding:.45rem .8rem;border-radius:.6rem;font-size:.8rem;font-weight:700;background:#0f172a;color:#fff}.b2{background:#e2e8f0;color:#0f172a}.b3{background:#e11d48}.l{font-size:.68rem;font-weight:800;text-transform:uppercase;color:#475569;display:block;margin-bottom:.2rem}</style></head>
+<body class="bg-slate-100 text-slate-900">
+<div id="login" class="min-h-screen bg-slate-950 flex items-center justify-center p-4"><form id="lf" class="w-full max-w-sm bg-slate-900 text-white rounded-2xl p-6 space-y-4">
+<h1 class="text-xl font-extrabold">MOOVING <span class="text-emerald-400">QC</span> Portal</h1><p id="lb" class="text-xs text-amber-400">Connecting...</p>
+<div><label class="l text-slate-400">Email</label><input id="le" type="email" required autocomplete="username" class="i bg-slate-950 border-slate-700 text-white"></div>
+<div><label class="l text-slate-400">Password</label><input id="lp" type="password" required autocomplete="current-password" class="i bg-slate-950 border-slate-700 text-white"></div>
+<div id="lerr" class="hidden p-2 rounded bg-rose-500/20 text-rose-300 text-xs font-semibold"></div><button class="b w-full bg-indigo-600 py-3">Sign In</button></form></div>
+
+<div id="app" class="hidden min-h-screen">
+<header class="bg-slate-950 text-white px-4 py-3 flex flex-wrap items-center gap-3 sticky top-0 z-30">
+ <b class="text-lg">MOOVING <span class="text-emerald-400">QC</span></b>
+ <div class="relative"><button id="modBtn" data-a="modmenu" class="b bg-indigo-600"></button><div id="modMenu" class="hidden absolute mt-1 bg-white text-slate-900 rounded-xl shadow-xl w-48 overflow-hidden z-40"></div></div>
+ <nav id="tabs" class="flex gap-1"></nav><span class="flex-1"></span>
+ <button data-a="pending" class="b bg-amber-500 text-slate-950">Pending <span id="pcount">0</span></button>
+ <span id="who" class="text-xs text-slate-300"></span><span id="fbs" class="text-[11px] font-bold text-amber-300">●</span><button data-a="logout" class="b b2">Logout</button></header>
+<main class="p-4 max-w-[1500px] mx-auto space-y-4"><div id="fbar" class="flex flex-wrap gap-2 items-end"></div><div id="content"></div></main></div>
+<div id="modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"><div id="mb" class="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-auto p-5"></div></div>
+<div id="toast" class="fixed bottom-4 right-4 z-[60] space-y-2"></div>
+
+<script>(function(){function s(m){var b=document.getElementById('lerr');if(b){b.textContent=m;b.classList.remove('hidden')}}
+window.addEventListener('error',function(e){s('Script error: '+(e.message||'unknown'))});
+setTimeout(function(){if(!window.__booted)s('App could not start. Open via https (GitHub Pages) and check internet access.')},6000)})();</script>
+<script type="module">
+import {initializeApp,getApps} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {initializeFirestore,getFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,setDoc,deleteDoc,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const FB={apiKey:"AIzaSyACA5e-i38JX84bLpbjJYqudGpNbgM1K-8",authDomain:"product-ca806.firebaseapp.com",projectId:"product-ca806",storageBucket:"product-ca806.firebasestorage.app",messagingSenderId:"1009243819395",appId:"1:1009243819395:web:025285277d977fe440bab6"};
+const OWNER_UID="snd8OHpssLN9G63CLFhTgwReQgK2";
+const fapp=initializeApp(FB),auth=getAuth(fapp);let db;
+try{db=initializeFirestore(fapp,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){db=getFirestore(fapp)}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MODS={battery:{label:'Battery Issues',sr:'Battery Sr. No.',col:'battery_logs'},bss:{label:'BSS Issues',sr:'BSS Sr. No.',col:'bss_logs'}};
+const BASE=[['seq','Serial No'],['srNo','Sr. No.'],['date','Date'],['month','Month'],['issue','Issue'],['eng','Engineer Remark (Final)'],['oem','OEM'],['short','Short No.'],['remarks','Remarks'],['status','Status']];
+const DIMS={month:'Month',oem:'OEM',issue:'Issue',status:'Status',eng:'Engineer Remark'};
+const S={user:null,mod:'battery',tab:'dash',cfg:{},recs:[],f:{},q:'',lim:150,users:[],allowEntry:false,u:[],pend:null};
+const MN=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const p2=n=>String(n).padStart(2,'0'),iso=(y,m,d)=>y+'-'+p2(m)+'-'+p2(d);
+const today=()=>{const d=new Date();return iso(d.getFullYear(),d.getMonth()+1,d.getDate())};
+const fmt=d=>d?d.split('-').reverse().join('-'):'—';
+const mlab=m=>m?MN[+m.slice(5,7)-1].replace(/^./,c=>c.toUpperCase())+' '+m.slice(0,4):'—';
+const oemOf=s=>{s=String(s||'').trim().toUpperCase();return s.startsWith('INC')?'Inverted':s.startsWith('ML')?'Livguard':s.startsWith('TK')?'Trontek':'Other'};
+const shortOf=s=>String(s||'').trim().slice(-4);
+const std=(s,l)=>{const t=String(s||'').trim().replace(/\s+/g,' ').slice(0,120);if(!t)return'';const h=(l||[]).find(x=>x.toLowerCase()===t.toLowerCase());return h||t.toLowerCase().replace(/(^|[\s\/(-])([a-z])/g,(m,a,b)=>a+b.toUpperCase())};
+const isAdmin=()=>S.user?.role==='admin';
+const mods=()=>isAdmin()?['battery','bss']:(S.user?.modules||[]).filter(m=>MODS[m]);
+const toast=(m,bad)=>{const e=document.createElement('div');e.className='px-4 py-2 rounded-xl text-sm font-bold text-white '+(bad?'bg-rose-600':'bg-emerald-600');e.textContent=m;$('toast').appendChild(e);setTimeout(()=>e.remove(),3500)};
+const em=e=>e?.code||e?.message||'error';
+function monthNum(v){if(v instanceof Date)return v.getMonth()+1;if(typeof v==='number')return v>=1&&v<=12?v:null;const s=String(v||'').trim().toLowerCase();if(!s)return null;const i=MN.findIndex(m=>s.startsWith(m));if(i>=0)return i+1;const x=s.match(/^\d{4}[-\/](\d{1,2})/)||s.match(/^(\d{1,2})$/);return x&&+x[1]>=1&&+x[1]<=12?+x[1]:null}
+const valid=(y,m,d)=>{const t=new Date(y,m-1,d);return y>=2000&&y<=2100&&t.getFullYear()===y&&t.getMonth()===m-1&&t.getDate()===d};
+function parseDate(v,mh){let y,m,d,rev=false,x;
+ if(v instanceof Date&&!isNaN(v)){y=v.getFullYear();m=v.getMonth()+1;d=v.getDate()}
+ else if(typeof v==='number'){const t=new Date(Math.round((v-25569)*864e5));y=t.getUTCFullYear();m=t.getUTCMonth()+1;d=t.getUTCDate()}
+ else{const s=String(v||'').trim();
+  if(x=s.match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/)){y=+x[1];m=+x[2];d=+x[3]}
+  else if(x=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/)){const a=+x[1],b=+x[2];y=+x[3];if(y<100)y+=2000;
+   if(a>12){d=a;m=b}else if(b>12){m=a;d=b}else if(mh){if(b===mh){d=a;m=b}else if(a===mh){m=a;d=b}else{d=a;m=b;rev=true}}else{d=a;m=b}}
+  else if(x=s.match(/^(\d{1,2})\s+([a-z]{3,})[a-z.,]*\s+(\d{4})/i)){d=+x[1];m=MN.indexOf(x[2].slice(0,3).toLowerCase())+1;y=+x[3]}
+  else if(x=s.match(/^([a-z]{3,})[a-z.]*\s+(\d{1,2}),?\s+(\d{4})/i)){m=MN.indexOf(x[1].slice(0,3).toLowerCase())+1;d=+x[2];y=+x[3]}
+  else return{date:'',review:true}}
+ if(!valid(y,m,d))return{date:'',review:true};
+ if(mh&&m!==mh)rev=true;return{date:iso(y,m,d),review:rev}}
+function build(o){const c=S.cfg,st=o.status==='Complete'?'Complete':'Pending',sr=String(o.srNo||'').trim().toUpperCase().slice(0,60);
+ const r={id:'r_'+crypto.randomUUID().replace(/-/g,'').slice(0,20),srNo:sr,date:o.date||'',month:(o.date||'').slice(0,7),issue:std(o.issue,c.issues),eng:std(o.eng,c.remarks),remarks:String(o.remarks||'').trim().slice(0,500),status:st,doneDate:st==='Complete'?(o.doneDate||today()):'',oem:o.oem||oemOf(sr),short:shortOf(sr),review:!!o.review||!o.date,by:S.user.email,ts:Date.now()};
+ (c.custom||[]).forEach(x=>{if(o[x.k]!==undefined)r[x.k]=String(o[x.k]).slice(0,200)});return r}
+// ---------- data ----------
+const cfgRef=()=>doc(db,'portal_settings','cfg_'+S.mod);
+async function addRecs(list){const cref=doc(db,'counters',S.mod);
+ for(let i=0;i<list.length;i+=400){const part=list.slice(i,i+400);
+  await runTransaction(db,async tx=>{const c=await tx.get(cref);let n=c.exists()?c.data().n:0;part.forEach(r=>{r.seq=++n;tx.set(doc(db,MODS[S.mod].col,r.id),r)});tx.set(cref,{n})})}}
+async function saveCfg(){const c=S.cfg;await setDoc(cfgRef(),{issues:c.issues||[],remarks:c.remarks||[],order:c.order||[],hidden:c.hidden||[],custom:c.custom||[]})}
+async function ensureOpts(r){let ch=false;const c=S.cfg;if(r.issue&&!(c.issues||[]).includes(r.issue)){c.issues=[...(c.issues||[]),r.issue];ch=true}
+ if(r.eng&&!(c.remarks||[]).includes(r.eng)){c.remarks=[...(c.remarks||[]),r.eng];ch=true}if(ch&&isAdmin())await saveCfg()}
+function listen(){S.u.forEach(f=>f());S.u=[];S.recs=[];S.cfg={issues:[],remarks:[],order:[],hidden:[],custom:[]};const m=S.mod,onE=e=>{console.error(e);$('fbs').className='text-[11px] font-bold text-rose-400';$('fbs').textContent='● '+em(e)};
+ S.u.push(onSnapshot(collection(db,MODS[m].col),s=>{$('fbs').className='text-[11px] font-bold '+(s.metadata.fromCache?'text-amber-300':'text-emerald-400');$('fbs').textContent=s.metadata.fromCache?'● Offline':'● Live';S.recs=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(b.seq||0)-(a.seq||0));sched()},onE));
+ S.u.push(onSnapshot(cfgRef(),s=>{if(s.exists())S.cfg={issues:[],remarks:[],order:[],hidden:[],custom:[],...s.data()};else if(isAdmin()&&!s.metadata.fromCache)saveCfg();fillOpts();if(S.tab==='admin')renderOpts();sched()},onE));
+ S.u.push(onSnapshot(doc(db,'portal_settings','rbac_config'),s=>{if(s.exists())S.allowEntry=!!s.data().permissions?.allowUserEntry;else if(isAdmin()&&!s.metadata.fromCache)setDoc(doc(db,'portal_settings','rbac_config'),{permissions:{allowUserEntry:false}});if(S.tab==='entries')renderTab()},onE));
+ if(isAdmin())S.u.push(onSnapshot(collection(db,'portal_users'),s=>{S.users=s.docs.map(d=>({id:d.id,...d.data()}));if(S.tab==='admin')renderUsers()},onE))}
+let st;function sched(){clearTimeout(st);st=setTimeout(renderBody,80)}
+// ---------- filters ----------
+function cols(){const c=S.cfg,all=[...BASE.map(([k,l])=>({k,l:k==='srNo'?MODS[S.mod].sr:l})),...(c.custom||[]).map(x=>({k:x.k,l:x.l,c:1}))];const o=(c.order||[]).filter(k=>all.some(a=>a.k===k));all.forEach(a=>{if(!o.includes(a.k))o.push(a.k)});return o.map(k=>all.find(a=>a.k===k))}
+function rows(){const q=S.q.toLowerCase();return S.recs.filter(r=>Object.keys(S.f).every(k=>!S.f[k]||r[k]===S.f[k])&&(!q||[r.srNo,r.issue,r.remarks,r.eng].some(v=>String(v||'').toLowerCase().includes(q))))}
+const uniq=k=>[...new Set(S.recs.map(r=>r[k]).filter(Boolean))].sort();
+function renderFbar(){$('fbar').innerHTML=Object.entries(DIMS).map(([k,l])=>`<div><label class="l">${l}</label><select class="i" data-f="${k}"><option value="">All</option>${uniq(k).map(v=>`<option ${S.f[k]===v?'selected':''} value="${esc(v)}">${esc(k==='month'?mlab(v):v)}</option>`).join('')}</select></div>`).join('')+`<div><label class="l">Search</label><input id="q" class="i" value="${esc(S.q)}" placeholder="Sr. No / issue / remark"></div><button data-a="clearf" class="b b2">Clear</button><button data-a="export" class="b">Export Excel</button>${isAdmin()?'<label class="b b2 cursor-pointer">Import Excel<input id="imp" type="file" accept=".xlsx,.xls,.csv" class="hidden"></label>':''}`;$('fbar').classList.toggle('hidden',S.tab==='admin')}
+function renderBody(){if(!S.user)return;$('pcount').textContent=S.recs.filter(r=>r.status==='Pending').length;renderFbar();renderContent()}
+function renderContent(){if(S.tab==='dash')dash();else if(S.tab==='entries')table()}
+// ---------- tabs ----------
+function renderTabs(){const t=[['dash','Dashboard'],['entries','Entries']];if(isAdmin())t.push(['admin','Admin']);$('tabs').innerHTML=t.map(([k,l])=>`<button data-a="tab" data-v="${k}" class="b ${S.tab===k?'bg-emerald-600':'b2'}">${l}</button>`).join('');
+ $('modBtn').textContent=MODS[S.mod].label+' ▾';$('modMenu').innerHTML=mods().map(m=>`<button data-a="mod" data-v="${m}" class="block w-full text-left px-4 py-2 text-sm font-bold hover:bg-slate-100">${MODS[m].label}</button>`).join('')}
+function renderTab(){renderTabs();$('modMenu').classList.add('hidden');if(S.tab==='admin'){$('fbar').classList.add('hidden');adminSkel();return}
+ if(S.tab==='entries'){$('content').innerHTML=`<div id="formBox"></div><div id="tbl"></div>`;form()}else $('content').innerHTML='<div id="dashBox"></div>';renderBody()}
+// ---------- dashboard ----------
+const CH={},PAL=['#6366f1','#10b981','#f59e0b','#ef4444','#06b6d4','#8b5cf6','#ec4899','#84cc16','#f97316','#64748b'];
+function tally(a,k,sortKey){const c={};a.forEach(r=>{const v=r[k];if(v)c[v]=(c[v]||0)+1});const e=Object.entries(c).sort(sortKey?(x,y)=>x[0].localeCompare(y[0]):(x,y)=>y[1]-x[1]);return Object.fromEntries(e)}
+function chart(id,type,dim,cnt){const labels=Object.keys(cnt);CH[id]&&CH[id].destroy();const h=type==='hbar';
+ CH[id]=new Chart($(id),{type:h?'bar':type,data:{labels:dim==='month'?labels.map(mlab):labels,datasets:[{data:Object.values(cnt),backgroundColor:type==='line'?'#6366f1':labels.map((_,i)=>PAL[i%PAL.length]),borderColor:'#6366f1',tension:.3}]},options:{indexAxis:h?'y':'x',maintainAspectRatio:false,plugins:{legend:{display:type==='doughnut',position:'bottom'}},onClick:(e,el)=>{if(el.length){const v=labels[el[0].index];S.f[dim]=S.f[dim]===v?'':v;renderBody()}}}})}
+function dash(){const a=rows(),pend=a.filter(r=>r.status==='Pending').length,done=a.length-pend;
+ const days=a.filter(r=>r.status==='Complete'&&r.doneDate&&r.date).map(r=>(new Date(r.doneDate)-new Date(r.date))/864e5);
+ const cnt={};a.forEach(r=>{cnt[r.srNo]=(cnt[r.srNo]||0)+1});const rep=Object.entries(cnt).filter(([,n])=>n>1).sort((x,y)=>y[1]-x[1]);
+ const kp=(l,v,c)=>`<div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 ${c}"><div class="l">${l}</div><div class="text-2xl font-extrabold">${v}</div></div>`;
+ const cv=(id,t)=>`<div class="bg-white rounded-2xl p-4 shadow-sm"><div class="l">${t} <span class="font-normal normal-case text-slate-400">(click to filter)</span></div><div class="h-64 relative"><canvas id="${id}"></canvas></div></div>`;
+ $('dashBox').innerHTML=`<div class="grid grid-cols-2 md:grid-cols-6 gap-3">${kp('Total Cases',a.length,'border-indigo-500')}${kp('Pending',pend,'border-amber-500')}${kp('Complete',done,'border-emerald-500')}${kp('Completion %',a.length?Math.round(done*100/a.length)+'%':'0%','border-cyan-500')}${kp('Repeat Failures',rep.length,'border-rose-500')}${kp('Avg Days to Close',days.length?(days.reduce((x,y)=>x+y,0)/days.length).toFixed(1):'—','border-slate-500')}</div>
+ <div class="grid md:grid-cols-3 gap-3 mt-3">${cv('c1','Issues')}${cv('c2','OEM')}${cv('c3','Status')}${cv('c4','Monthly Trend')}${cv('c5','Engineer Remark')}
+ <div class="bg-white rounded-2xl p-4 shadow-sm"><div class="l">Repeat failure serials</div><div class="text-xs max-h-64 overflow-auto">${rep.slice(0,15).map(([s,n])=>`<button data-a="srch" data-v="${esc(s)}" class="flex justify-between w-full py-1 border-b hover:bg-slate-50"><span class="font-mono">${esc(s)}</span><b class="text-rose-600">${n}×</b></button>`).join('')||'None'}</div></div></div>`;
+ chart('c1','hbar','issue',tally(a,'issue'));chart('c2','doughnut','oem',tally(a,'oem'));chart('c3','doughnut','status',tally(a,'status'));chart('c4','line','month',tally(a,'month',1));chart('c5','hbar','eng',tally(a,'eng'))}
+// ---------- table / form ----------
+const badge=s=>`<span class="px-2 py-0.5 rounded text-[11px] font-extrabold ${s==='Complete'?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'}">${esc(s)}</span>`;
+function cell(r,k){return k==='date'?fmt(r.date):k==='month'?mlab(r.month):k==='status'?badge(r.status):k==='srNo'?`<span class="font-mono font-bold">${esc(r.srNo)}</span>`:esc(r[k]??'')}
+function table(){const a=rows(),c=cols().filter(x=>!(S.cfg.hidden||[]).includes(x.k));
+ $('tbl').innerHTML=`<div class="bg-white rounded-2xl shadow-sm overflow-auto max-h-[70vh]"><table class="w-full text-xs"><thead><tr>${c.map(x=>`<th class="p-2 text-left whitespace-nowrap">${esc(x.l)}</th>`).join('')}<th class="p-2">Actions</th></tr></thead><tbody>${a.slice(0,S.lim).map(r=>`<tr class="border-b ${r.review?'bg-rose-100':'hover:bg-slate-50'}">${c.map(x=>`<td class="p-2 whitespace-nowrap">${cell(r,x.k)}</td>`).join('')}<td class="p-2 whitespace-nowrap"><button data-a="view" data-id="${r.id}" class="b b2">View</button>${isAdmin()?` <button data-a="edit" data-id="${r.id}" class="b">Edit</button> <button data-a="del" data-id="${r.id}" class="b b3">Delete</button>`:''}</td></tr>`).join('')||'<tr><td class="p-6 text-center text-slate-400" colspan="20">No entries</td></tr>'}</tbody></table></div><div class="text-xs text-slate-500 mt-1">${Math.min(a.length,S.lim)} of ${a.length} shown ${a.length>S.lim?'<button data-a="more" class="b b2">Show more</button>':''} ${a.some(r=>r.review)?'<span class="text-rose-600 font-bold">• Red rows need date review (Edit them)</span>':''}</div>`}
+const opts=(l,v)=>`<option value="">—</option>${(l||[]).map(x=>`<option ${x===v?'selected':''} value="${esc(x)}">${esc(x)}</option>`).join('')}`;
+function form(){const box=$('formBox');if(!box)return;if(!isAdmin()&&!S.allowEntry){box.innerHTML='';return}
+ box.innerHTML=`<form id="ef" class="bg-white rounded-2xl p-4 shadow-sm grid md:grid-cols-6 gap-3 mb-3"><div><label class="l">${esc(MODS[S.mod].sr)} *</label><input id="f_sr" required maxlength="60" class="i font-mono uppercase" autocomplete="off"></div>
+ <div><label class="l">Date (auto today)</label><input id="f_dt" type="date" class="i" value="${today()}" required></div>
+ <div><label class="l">Issue * (any case)</label><input id="f_is" required maxlength="120" list="issueList" class="i"><datalist id="issueList"></datalist></div>
+ <div><label class="l">Engineer Remark (Final)</label><select id="f_en" class="i"></select></div>
+ <div><label class="l">OEM / Short No. (auto)</label><input id="f_au" readonly class="i bg-slate-100" value="—"></div>
+ <div><label class="l">Status</label><select id="f_st" class="i"><option>Pending</option><option>Complete</option></select></div>
+ <div class="md:col-span-5"><label class="l">Remarks (optional)</label><input id="f_rm" maxlength="500" class="i"></div><div class="flex items-end"><button class="b w-full">Save Entry</button></div></form>`;fillOpts()}
+function fillOpts(){const d=$('issueList');if(d)d.innerHTML=(S.cfg.issues||[]).map(x=>`<option value="${esc(x)}">`).join('');const e=$('f_en');if(e){const v=e.value;e.innerHTML=opts(S.cfg.remarks,v)}}
+// ---------- modal ----------
+const modal=h=>{$('mb').innerHTML=h;$('modal').classList.remove('hidden')},closeM=()=>$('modal').classList.add('hidden');
+const byId=id=>S.recs.find(r=>r.id===id);
+function editForm(r){return `<form id="edf" data-id="${r.id}" class="grid md:grid-cols-2 gap-3"><h3 class="md:col-span-2 font-extrabold text-lg">Edit entry #${r.seq}</h3>
+<div><label class="l">${esc(MODS[S.mod].sr)}</label><input name="srNo" required maxlength="60" class="i font-mono uppercase" value="${esc(r.srNo)}"></div><div><label class="l">Date</label><input name="date" type="date" required class="i" value="${esc(r.date)}"></div>
+<div><label class="l">Issue</label><input name="issue" required maxlength="120" list="issueList" class="i" value="${esc(r.issue)}"></div><div><label class="l">Engineer Remark</label><select name="eng" class="i">${opts(S.cfg.remarks,r.eng)}</select></div>
+<div><label class="l">Status</label><select name="status" class="i"><option ${r.status==='Pending'?'selected':''}>Pending</option><option ${r.status==='Complete'?'selected':''}>Complete</option></select></div><div><label class="l">Remarks</label><input name="remarks" maxlength="500" class="i" value="${esc(r.remarks)}"></div>
+${(S.cfg.custom||[]).map(x=>`<div><label class="l">${esc(x.l)}</label><input name="${x.k}" maxlength="200" class="i" value="${esc(r[x.k]||'')}"></div>`).join('')}
+<div class="md:col-span-2 flex gap-2 justify-end"><button type="button" data-a="close" class="b b2">Cancel</button><button class="b">Save</button></div></form>`}
+function pendingModal(){const a=S.recs.filter(r=>r.status==='Pending').sort((x,y)=>(x.date||'').localeCompare(y.date||''));
+ modal(`<div class="flex justify-between mb-3"><h3 class="font-extrabold text-lg">Pending cases (${a.length}) — ${esc(MODS[S.mod].label)}</h3><button data-a="close" class="b b2">Close</button></div><table class="w-full text-xs"><tbody>${a.map(r=>`<tr class="border-b"><td class="p-2 font-mono font-bold">${esc(r.srNo)}</td><td class="p-2">${fmt(r.date)}</td><td class="p-2">${Math.max(0,Math.round((new Date(today())-new Date(r.date))/864e5))||0} d</td><td class="p-2">${esc(r.issue)}</td><td class="p-2">${isAdmin()?`<button data-a="done" data-id="${r.id}" class="b bg-emerald-600">Mark Complete</button>`:''}</td></tr>`).join('')||'<tr><td class="p-6 text-center text-slate-400">No pending cases 🎉</td></tr>'}</tbody></table>`)}
+// ---------- import ----------
+function importRows(file){const fr=new FileReader();fr.onload=ev=>{try{const wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array',cellDates:true});const js=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:true});
+ const key=(o,...n)=>{for(const k of Object.keys(o)){const z=k.toLowerCase().replace(/[^a-z]/g,'');if(n.includes(z))return o[k]}return''};
+ const out=js.map(o=>{const sr=String(key(o,'batterysrno','srno','serialno','batteryserialno','bssid','bsssrno','serial')||Object.values(o)[0]||'').trim();if(!sr)return null;
+  const pd=parseDate(key(o,'date','dateandtime','datetime'),monthNum(key(o,'month')));const stv=String(key(o,'status')).toLowerCase();
+  return build({srNo:sr,date:pd.date,review:pd.review,issue:key(o,'issue','typeofissue','typeofissues'),eng:key(o,'engineerremark','engineerremarkfinal','engremark'),remarks:key(o,'remarks','remark'),status:/complete|resolv|done|closed/.test(stv)?'Complete':'Pending'})}).filter(Boolean);
+ S.pend=out;const bad=out.filter(r=>r.review).length;
+ modal(`<h3 class="font-extrabold text-lg mb-1">Import preview — ${out.length} rows</h3><p class="text-xs mb-2">${bad?`<b class="text-rose-600">${bad} rows (red) need date review</b> — they will be imported marked red; fix with Edit.`:'All dates understood.'}</p><div class="max-h-[50vh] overflow-auto"><table class="w-full text-xs"><tbody>${out.slice(0,200).map(r=>`<tr class="${r.review?'bg-rose-100':''} border-b"><td class="p-1 font-mono">${esc(r.srNo)}</td><td class="p-1">${fmt(r.date)}</td><td class="p-1">${mlab(r.month)}</td><td class="p-1">${esc(r.issue)}</td><td class="p-1">${esc(r.oem)}</td><td class="p-1">${esc(r.status)}</td></tr>`).join('')}</tbody></table></div><div class="flex gap-2 justify-end mt-3"><button data-a="close" class="b b2">Cancel</button><button data-a="doimport" class="b">Import ${out.length} rows</button></div>`)}catch(e){console.error(e);toast('Could not read file',1)}};fr.readAsArrayBuffer(file)}
+// ---------- admin ----------
+function adminSkel(){$('content').innerHTML=`<div class="grid lg:grid-cols-2 gap-3"><div class="bg-white rounded-2xl p-4 shadow-sm space-y-3 lg:col-span-2"><h3 class="font-extrabold">Users & access</h3>
+<form id="uf" class="grid md:grid-cols-6 gap-2"><input id="un" required maxlength="60" placeholder="Name" class="i"><input id="ue" type="email" required placeholder="Email" class="i"><input id="up" type="password" minlength="6" required autocomplete="new-password" placeholder="Password (min 6)" class="i"><select id="ur" class="i"><option value="user">User</option><option value="admin">Admin</option></select><div class="text-xs flex gap-2 items-center"><label><input type="checkbox" id="um_battery" checked> Battery</label><label><input type="checkbox" id="um_bss"> BSS</label></div><button class="b">Create</button></form>
+<label class="text-sm font-bold"><input type="checkbox" id="allowE" ${S.allowEntry?'checked':''}> Allow Users to add new entries</label><div id="utbl" class="overflow-auto"></div></div><div id="optBox" class="lg:col-span-2 grid md:grid-cols-3 gap-3"></div></div>`;renderUsers();renderOpts()}
+function renderUsers(){const t=$('utbl');if(!t)return;t.innerHTML=`<table class="w-full text-xs"><tbody>${S.users.map(u=>{const me=u.id===S.user.id;return`<tr class="border-b"><td class="p-2 font-bold">${esc(u.name)}</td><td class="p-2">${esc(u.email)}</td><td class="p-2">${esc(String(u.role).toUpperCase())}</td><td class="p-2">${Object.keys(MODS).map(m=>`<label class="mr-2"><input type="checkbox" data-a="umod" data-id="${u.id}" data-m="${m}" ${u.role==='admin'||(u.modules||[]).includes(m)?'checked':''} ${u.role==='admin'?'disabled':''}> ${MODS[m].label}</label>`).join('')}</td><td class="p-2">${me?'(you)':`<button data-a="urole" data-id="${u.id}" class="b b2">Make ${u.role==='admin'?'User':'Admin'}</button> <button data-a="udel" data-id="${u.id}" class="b b3">Remove</button>`}</td></tr>`}).join('')}</tbody></table>`}
+function renderOpts(){const b=$('optBox');if(!b)return;const c=S.cfg,card=(k,t)=>`<div class="bg-white rounded-2xl p-4 shadow-sm"><h3 class="font-extrabold mb-2">${t} — ${esc(MODS[S.mod].label)}</h3><form data-form="addopt" data-k="${k}" class="flex gap-2 mb-2"><input name="v" maxlength="120" required class="i" placeholder="Add option"><button class="b">Add</button></form><div class="space-y-1 max-h-64 overflow-auto">${(c[k]||[]).map((x,i)=>`<div class="flex justify-between text-xs bg-slate-50 rounded px-2 py-1"><span>${esc(x)}</span><button data-a="rmopt" data-k="${k}" data-i="${i}" class="text-rose-600 font-bold">✕</button></div>`).join('')||'<span class="text-xs text-slate-400">Empty</span>'}</div></div>`;
+ const cs=cols();b.innerHTML=card('issues','Issue options')+card('remarks','Engineer remark options')+`<div class="bg-white rounded-2xl p-4 shadow-sm"><h3 class="font-extrabold mb-2">Columns — order / hide / add</h3><div class="space-y-1 max-h-64 overflow-auto">${cs.map((x,i)=>`<div class="flex items-center justify-between text-xs bg-slate-50 rounded px-2 py-1"><span>${esc(x.l)}</span><span class="whitespace-nowrap"><button data-a="colup" data-i="${i}" class="px-1">▲</button><button data-a="coldn" data-i="${i}" class="px-1">▼</button><label class="mx-1"><input type="checkbox" data-a="colhide" data-k="${x.k}" ${(c.hidden||[]).includes(x.k)?'':'checked'}> show</label>${x.c?`<button data-a="coldel" data-k="${x.k}" class="text-rose-600 font-bold">✕</button>`:''}</span></div>`).join('')}</div><form data-form="addcol" class="flex gap-2 mt-2"><input name="v" maxlength="40" required class="i" placeholder="New column name"><button class="b">Add</button></form></div>`}
+// ---------- events ----------
+const A={
+ tab:t=>{S.tab=t.dataset.v;renderTab()},modmenu:()=>$('modMenu').classList.toggle('hidden'),
+ mod:t=>{S.mod=t.dataset.v;S.f={};S.q='';S.lim=150;listen();renderTab()},logout:()=>signOut(auth),close:closeM,pending:pendingModal,
+ clearf:()=>{S.f={};S.q='';renderBody()},more:()=>{S.lim+=300;table()},srch:t=>{S.q=t.dataset.v;S.tab='entries';renderTab()},
+ view:t=>{const r=byId(t.dataset.id);if(!r)return;modal(`<div class="flex justify-between mb-3"><h3 class="font-extrabold text-lg">Entry #${r.seq}</h3><button data-a="close" class="b b2">Close</button></div><dl class="grid md:grid-cols-2 gap-2 text-sm">${[...cols().map(x=>[x.l,x.k==='date'?fmt(r.date):x.k==='month'?mlab(r.month):r[x.k]]),['Completed on',fmt(r.doneDate)],['Entered by',r.by],['Needs review',r.review?'YES':'No']].map(([l,v])=>`<div class="bg-slate-50 rounded p-2"><dt class="l">${esc(l)}</dt><dd>${esc(v??'—')}</dd></div>`).join('')}</dl>`)},
+ edit:t=>{if(isAdmin()){const r=byId(t.dataset.id);if(r)modal(editForm(r))}},
+ del:async t=>{if(!isAdmin()||!confirm('Delete this entry permanently?'))return;try{await deleteDoc(doc(db,MODS[S.mod].col,t.dataset.id));toast('Deleted')}catch(e){toast('Delete failed: '+em(e),1)}},
+ done:async t=>{try{await setDoc(doc(db,MODS[S.mod].col,t.dataset.id),{status:'Complete',doneDate:today()},{merge:true});toast('Marked complete');setTimeout(pendingModal,150)}catch(e){toast('Failed: '+em(e),1)}},
+ export:()=>{const c=cols();const d=rows().map(r=>Object.fromEntries(c.map(x=>[x.l,x.k==='date'?fmt(r.date):x.k==='month'?mlab(r.month):r[x.k]??''])));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d),'Data');XLSX.writeFile(wb,MODS[S.mod].col+'_'+today()+'.xlsx')},
+ doimport:async()=>{const l=S.pend||[];closeM();try{toast('Importing '+l.length+' rows...');for(const r of l)await ensureOpts(r);await addRecs(l);toast('Imported '+l.length+' rows')}catch(e){toast('Import failed: '+em(e),1)}S.pend=null},
+ umod:async t=>{const u=S.users.find(x=>x.id===t.dataset.id);if(!u)return;const m=new Set(u.modules||[]);t.checked?m.add(t.dataset.m):m.delete(t.dataset.m);try{await setDoc(doc(db,'portal_users',u.id),{name:u.name,email:u.email,role:u.role,modules:[...m]})}catch(e){toast(em(e),1)}},
+ urole:async t=>{const u=S.users.find(x=>x.id===t.dataset.id);if(u)try{await setDoc(doc(db,'portal_users',u.id),{name:u.name,email:u.email,role:u.role==='admin'?'user':'admin',modules:u.modules||['battery']})}catch(e){toast(em(e),1)}},
+ udel:async t=>{if(confirm('Remove portal access for this user?'))try{await deleteDoc(doc(db,'portal_users',t.dataset.id));toast('Access removed (delete the login in Firebase Console → Authentication if needed)')}catch(e){toast(em(e),1)}},
+ rmopt:async t=>{S.cfg[t.dataset.k].splice(+t.dataset.i,1);await saveCfg().catch(e=>toast(em(e),1))},
+ colup:t=>mv(+t.dataset.i,-1),coldn:t=>mv(+t.dataset.i,1),
+ colhide:async t=>{const h=new Set(S.cfg.hidden||[]);t.checked?h.delete(t.dataset.k):h.add(t.dataset.k);S.cfg.hidden=[...h];await saveCfg().catch(e=>toast(em(e),1))},
+ coldel:async t=>{if(!confirm('Delete this column (existing values stay in the database)?'))return;S.cfg.custom=S.cfg.custom.filter(x=>x.k!==t.dataset.k);S.cfg.order=(S.cfg.order||[]).filter(k=>k!==t.dataset.k);await saveCfg().catch(e=>toast(em(e),1))}};
+async function mv(i,d){const o=cols().map(x=>x.k),j=i+d;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.cfg.order=o;await saveCfg().catch(e=>toast(em(e),1))}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&t.tagName!=='INPUT'&&A[t.dataset.a])A[t.dataset.a](t);else if(!e.target.closest('#modBtn,#modMenu'))$('modMenu')?.classList.add('hidden')});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.f){S.f[t.dataset.f]=t.value;renderBody()}else if(t.dataset.a==='umod'||t.dataset.a==='colhide')A[t.dataset.a](t);else if(t.id==='imp'&&t.files[0]){importRows(t.files[0]);t.value=''}else if(t.id==='allowE')setDoc(doc(db,'portal_settings','rbac_config'),{permissions:{allowUserEntry:t.checked}}).catch(x=>toast(em(x),1))});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='q'){S.q=t.value;renderContent()}else if(t.id==='f_sr'){$('f_au').value=t.value.trim()?oemOf(t.value)+' / '+shortOf(t.value):'—'}});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,id=f.id;
+ try{
+ if(id==='lf'){$('lerr').classList.add('hidden');try{await signInWithEmailAndPassword(auth,$('le').value.trim().toLowerCase(),$('lp').value)}catch(x){const k=['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/invalid-email'].includes(x.code);lerr(k?'Invalid email or password.':x.code==='auth/operation-not-allowed'?'Email/Password sign-in is not enabled in Firebase Authentication.':x.code==='auth/too-many-requests'?'Too many attempts. Try later.':'Login failed: '+em(x))}}
+ else if(id==='ef'){const r=build({srNo:$('f_sr').value,date:$('f_dt').value,issue:$('f_is').value,eng:$('f_en').value,remarks:$('f_rm').value,status:$('f_st').value});if(!r.srNo||!r.issue)return;await ensureOpts(r);await addRecs([r]);toast('Saved #'+r.seq+' — '+r.srNo);['f_sr','f_is','f_rm'].forEach(k=>$(k).value='');$('f_au').value='—';$('f_sr').focus()}
+ else if(id==='edf'){const o=Object.fromEntries(new FormData(f)),old=byId(f.dataset.id),pd=parseDate(o.date,null),r=build({...o,date:pd.date,review:false,doneDate:old.doneDate});r.id=old.id;r.seq=old.seq;r.by=old.by;r.ts=old.ts;await ensureOpts(r);await setDoc(doc(db,MODS[S.mod].col,r.id),r);closeM();toast('Updated')}
+ else if(id==='uf'){const email=$('ue').value.trim().toLowerCase(),m=['battery','bss'].filter(k=>$('um_'+k).checked);const sa=getApps().find(a=>a.name==='sec')||initializeApp(FB,'sec'),au=getAuth(sa);
+  try{const c=await createUserWithEmailAndPassword(au,email,$('up').value);await signOut(au);await setDoc(doc(db,'portal_users',c.user.uid),{name:$('un').value.trim().slice(0,60),email,role:$('ur').value,modules:m});f.reset();toast('User created')}catch(x){toast(x.code==='auth/email-already-in-use'?'Email already has an account':'Failed: '+em(x),1)}}
+ else if(f.dataset.form==='addopt'){const k=f.dataset.k,v=std(f.v.value,S.cfg[k]);if(v&&!(S.cfg[k]||[]).includes(v)){S.cfg[k]=[...(S.cfg[k]||[]),v];await saveCfg()}f.reset()}
+ else if(f.dataset.form==='addcol'){const l=f.v.value.trim().slice(0,40);if(l){S.cfg.custom=[...(S.cfg.custom||[]),{k:'c_'+Date.now().toString(36),l}];await saveCfg()}f.reset()}
+ }catch(x){console.error(x);toast('Failed: '+em(x),1)}});
+const lerr=m=>{$('lerr').textContent=m;$('lerr').classList.remove('hidden')};
+// ---------- auth ----------
+let last=null;window.__booted=true;
+onAuthStateChanged(auth,async u=>{
+ if(!u){S.u.forEach(f=>f());S.u=[];S.user=null;last=null;$('app').classList.add('hidden');$('login').classList.remove('hidden');$('lp').value='';$('lb').className='text-xs text-emerald-400';$('lb').textContent='Ready to sign in';return}
+ try{const ref=doc(db,'portal_users',u.uid);let s=await getDoc(ref);
+  if(!s.exists()){if(u.uid!==OWNER_UID)throw{code:'portal/no-profile'};await setDoc(ref,{name:'Master Admin',email:(u.email||'').toLowerCase(),role:'admin',modules:['battery','bss']});s=await getDoc(ref)}
+  S.user={id:u.uid,...s.data()};const m=mods();if(!m.length)throw{code:'portal/no-module'};if(!m.includes(S.mod))S.mod=m[0];
+  $('login').classList.add('hidden');$('app').classList.remove('hidden');$('who').textContent=S.user.name+' ('+S.user.role+')';S.tab='dash';listen();renderTab();if(last!==u.uid)toast('Welcome, '+S.user.name);last=u.uid}
+ catch(x){console.error(x);lerr(x.code==='portal/no-profile'?'Your account is not authorized. Ask an Admin to add you.':x.code==='portal/no-module'?'No module access given. Ask an Admin.':x.code==='permission-denied'?'Database rules are not published. Publish firestore.rules in Firebase Console.':'Could not load profile: '+em(x));signOut(auth)}});
+</script></body></html>
