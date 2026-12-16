@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mooving CRM</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
 <!-- FIRESTORE RULES: Firebase Console > Firestore > Rules me paste karke Publish karein
 rules_version = '2';
 service cloud.firestore {
@@ -12,10 +13,12 @@ service cloud.firestore {
   function me(){ return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
   function member(){ return su() || (request.auth != null && me().active == true); }
   function admin(){ return su() || (member() && me().role == 'admin'); }
+  function writer(){ return admin() || (member() && me().role == 'manager'); }
   match /users/{id} {
    allow read: if admin() || (request.auth != null && request.auth.uid == id);
    allow write: if su() || (admin() && id != 'MIeiIDdMzjVHL7JPkMXiNTotx1S2');
   }
+  match /days/{id} { allow read: if member(); allow write: if writer(); }
   match /records/{id} { allow read: if member(); allow write: if admin(); }
   match /settings/{id} { allow read: if member(); allow write: if admin(); }
  }
@@ -23,28 +26,51 @@ service cloud.firestore {
 -->
 <style>
 *{box-sizing:border-box}
-body{margin:0;font:14px system-ui,sans-serif;background:#f2f5f7;color:#172b3a}
-header,nav,.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 16px}
-header{background:#123c4a;color:#fff}header b{font-size:18px;margin-right:auto}
-input,select,button,textarea{font:inherit;padding:7px 10px;border:1px solid #b8c7d0;border-radius:6px;background:#fff;color:inherit}
-button{cursor:pointer;background:#0f766e;border-color:#0f766e;color:#fff}
-button.alt{background:#fff;color:#123c4a}button.del{background:#b42318;border-color:#b42318}
-.wrap{overflow:auto;margin:0 16px 16px;background:#fff;border:1px solid #d5dfe5;max-height:70vh}
+body{margin:0;font:14px Poppins,system-ui,sans-serif;background:#f2f5f7;color:#172b3a}
+input,select,button,textarea{font:inherit;padding:7px 10px;border:1px solid #cfd8dc;border-radius:8px;background:#fff;color:inherit}
+button{cursor:pointer;background:#ee1c25;border-color:#ee1c25;color:#fff}
+button.alt{background:#fff;color:#172b3a;border-color:#cfd8dc}button.del{background:#b42318;border-color:#b42318;color:#fff}
+#app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:#fff;padding:16px 14px;border-right:1px solid #e3e8eb}
+.logo{color:#ee1c25;font-weight:600;font-size:28px;letter-spacing:-1px}
+aside h3{color:#14216b;margin:20px 0 8px;font-size:16px}
+.nv{border:2px solid #ff8a8f;border-radius:10px;overflow:hidden}
+.nv button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #e3e8eb;border-radius:0;background:#fff;color:#172b3a}
+.nv button.on{background:#ee1c25;color:#fff}
+main{padding:14px 18px;min-width:0}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+.card{background:#fff;border:1px solid #d9e1e6;border-radius:10px;padding:14px;cursor:pointer}
+.card small{color:#4a5b66;font-size:14px}.card b{display:block;font-size:26px;margin-top:6px;font-weight:500}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.chips button{background:transparent;color:#172b3a;border-color:transparent;border-radius:20px}
+.chips button.on{background:#ff8a8f;color:#fff}
+.chg{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px;margin-bottom:12px}
+.ch{background:#fff;border:1px solid #d9e1e6;border-radius:10px;padding:12px;min-width:0}
+.br{display:grid;grid-template-columns:120px 1fr 56px;gap:8px;align-items:center;font-size:12px;margin:4px 0;cursor:pointer}
+.br>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.br .tr{position:relative;height:12px;background:#f0f3f5;border-radius:6px}
+.br i{display:block;height:12px;border-radius:6px}
+.br u{position:absolute;top:-3px;width:2px;height:18px;background:#14216b}
+.wrap{overflow:auto;background:#fff;border:1px solid #d9e1e6;border-radius:10px;max-height:68vh;margin-bottom:12px}
+.full .wrap{max-height:none;overflow:visible}
 table{border-collapse:collapse;width:100%;white-space:nowrap}
-th,td{padding:7px 10px;border:1px solid #e1e8ec;text-align:left}
-th{background:#dcebea;position:sticky;top:0}
-.neg{color:#b42318;font-weight:700}.pos{color:#067647;font-weight:700}
+th,td{padding:7px 10px;border:1px solid #e6ebee;text-align:left}
+th{background:#fde8e9;position:sticky;top:0}th[data-s]{cursor:pointer}
+tr.f th{top:35px;padding:3px;background:#fff}tr.f input{width:100%;min-width:80px;padding:3px 6px}
+tr[data-a],tr[data-day]{cursor:pointer}tr[data-a]:hover td,tr[data-day]:hover td{background:#fff5f5}
+.neg{color:#b42318;font-weight:600}.pos{color:#067647;font-weight:600}
 #login{max-width:340px;margin:12vh auto;display:grid;gap:10px;padding:16px}
-dialog{border:0;border-radius:10px;width:min(700px,95vw)}
+dialog{border:0;border-radius:12px;width:min(1100px,96vw)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
 .grid label{display:grid;gap:3px}
 [hidden]{display:none!important}
-#ans{white-space:pre-wrap;margin:16px}
+@media(max-width:800px){#app{grid-template-columns:1fr}.chg{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <form id="login">
-  <h2>Mooving CRM login</h2>
+  <div class="logo">MOOVING</div>
   <input id="em" type="email" placeholder="Email" required>
   <input id="pw" type="password" placeholder="Password" required>
   <button>Login</button>
@@ -52,21 +78,25 @@ dialog{border:0;border-radius:10px;width:min(700px,95vw)}
 </form>
 
 <div id="app" hidden>
-  <header><b>Mooving CRM</b><span id="who"></span><button class="alt" id="out">Logout</button></header>
-  <nav id="nav"></nav>
-  <div class="bar">
-    <input type="month" id="month">
-    <input id="search" placeholder="Agent search">
-    <button class="alt" id="exp">Excel download</button>
-    <label class="adm">Excel import <input type="file" id="file" accept=".xlsx,.xls,.csv"></label>
-    <button class="adm" id="add">Row add</button>
-    <button class="adm del" id="wipe">Month data delete</button>
-  </div>
-  <div id="view"></div>
+  <aside><div class="logo">MOOVING</div><small id="who"></small> <button class="alt" id="out">Logout</button><div id="nav"></div></aside>
+  <main>
+    <div class="bar">
+      <input type="month" id="month"><input type="date" id="from"><input type="date" id="to">
+      <input id="search" placeholder="Agent search">
+      <button class="alt" id="exp">Excel</button><button class="alt" id="pdf">PDF</button><button class="alt" id="png">Picture</button><button class="alt" id="prt">Print</button>
+      <button class="alt" id="prv">◀ Pichla din</button><button class="alt" id="nxt">Agla din ▶</button><button class="alt" id="lat">Latest</button>
+      <label class="wr">Excel import <input type="file" id="file" accept=".xlsx,.xls,.csv"></label>
+      <button class="wr" id="add">Row add</button>
+      <button class="wr del" id="wipe">Month delete</button>
+    </div>
+    <div id="view"></div>
+  </main>
 </div>
 <dialog id="dlg"></dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const st=t=>document.getElementById("err").textContent=t;
 document.getElementById("login").onsubmit=e=>{e.preventDefault();st("App load nahi hua. Internet ya ad blocker check karke page refresh karein.")};
@@ -78,18 +108,14 @@ const V="https://www.gstatic.com/firebasejs/12.5.0/firebase-";
 const {initializeApp}=await import(V+"app.js");
 const A=await import(V+"auth.js");
 const F=await import(V+"firestore.js");
-
 const cfg={apiKey:"AIzaSyDhS0bA-xtxYHqN4_qfA9CcVuQGdYGLb4c",authDomain:"day-1-apr.firebaseapp.com",projectId:"day-1-apr",storageBucket:"day-1-apr.firebasestorage.app",messagingSenderId:"893749764939",appId:"1:893749764939:web:7f781742c9f7787051fece",measurementId:"G-2R43NXRD8Z"};
 const SUPER="MIeiIDdMzjVHL7JPkMXiNTotx1S2";
-const APPCHECK_KEY=""; // AI ke liye: reCAPTCHA Enterprise site key yahan daalein
-const app=initializeApp(cfg), auth=A.getAuth(app), db=F.getFirestore(app);
-import(V+"analytics.js").then(m=>m.getAnalytics(app)).catch(()=>{});
-if(APPCHECK_KEY){const c=await import(V+"app-check.js");c.initializeAppCheck(app,{provider:new c.ReCaptchaEnterpriseProvider(APPCHECK_KEY),isTokenAutoRefreshEnabled:true});}
+const app=initializeApp(cfg),auth=A.getAuth(app),db=F.getFirestore(app);
 
-// ---------- Columns (type: text, number, duration, date) ----------
+// ---------- Columns ----------
 const col=(name,type="number",formula="",id)=>({id:id||name.toLowerCase().replace(/\W+/g,"_"),name,src:name,type,formula,show:true});
 const list=(s,t)=>s.split(",").map(n=>col(n,t));
-const DEF={target:120,model:"gemini-3.8-flash",cols:[
+const DEF={target:120,cols:[
  col("Report Date","date"),...list("Agent,Agent Full Name,Campaign","text"),col("Total Calls"),
  ...list("Total Login Time,Talk Duration,Agent Ring Duration,Wait Duration,Manual Idle Duration,Hold Duration,Acw Duration,Aux Duration,Setup Duration,Preview Idle Duration,Followup Idle Duration","duration"),
  ...list("Hold Count,Connected Calls,Not Connected Calls,Inbound Calls,Manual Calls,Predictive Calls,Preview Calls,Transfer Calls,Followup Calls"),
@@ -97,6 +123,8 @@ const DEF={target:120,model:"gemini-3.8-flash",cols:[
  col("Avg ACW Duration","duration","{Acw Duration}/{Total Calls}"),
  col("Avg Hold Duration","duration","{Hold Duration}/{Total Calls}"),
  col("Avg Preview Idle Duration","duration","{Preview Idle Duration}/{Total Calls}"),
+ col("Utilization %","number","{Talk Duration}/{Total Login Time}*100"),
+ col("Connect %","number","{Connected Calls}/{Total Calls}*100"),
  ...list("MEAL BREAK,SHORT BREAK,Total Break Duration,Meeting","duration"),
  col("MTD Target","number","{TARGET}","tgt"),
  col("MTD Achived","number","{Inbound Calls}","ach"),
@@ -104,13 +132,17 @@ const DEF={target:120,model:"gemini-3.8-flash",cols:[
  col("Performance Status","text",'{Varience}>=0 ? "Target Achieved" : "Target Pending"',"status")
 ]};
 
-let S=structuredClone(DEF), recs=[], me=null, tab="Dashboard", unsub=[], unRec;
+let S=structuredClone(DEF),days={},me=null,tab="Dashboard",unsub=[],unRec,camp="",FL={},sort={},HC={};
+try{HC=JSON.parse(localStorage.hc||"{}")}catch{}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
-const isAdmin=()=>me?.role==="admin";
+const isAdmin=()=>me?.role==="admin", canw=()=>isAdmin()||me?.role==="manager";
 const norm=s=>String(s).toLowerCase().replace(/\s+/g," ").trim();
 const hms=s=>{s=Math.floor(s||0);return [s/3600,s/60%60,s%60].map(x=>String(Math.floor(x)).padStart(2,"0")).join(":")};
 const nameCol=()=>S.cols.find(c=>c.id==="agent_full_name");
+const pc=(a,b)=>b?Math.round(a/b*1000)/10:0;
+const signed=x=>x>0?"+"+x:x;
+const fail=e=>alert("Error: "+e.message);
 
 function parse(x,type){
  if(type==="number")return Number(String(x).replace(/,/g,""))||0;
@@ -121,12 +153,11 @@ function parse(x,type){
  }
  if(type==="date"){
   if(typeof x==="number")return XLSX.SSF.format("yyyy-mm-dd",x);
-  const m=String(x).trim().match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/); // dd-mm-yyyy
+  const m=String(x).trim().match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
   return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:String(x).trim().slice(0,10);
  }
  return String(x??"").trim();
 }
-// same agent ki rows ko jodna
 function addInto(to,from){
  for(const c of S.cols){
   if(c.formula)continue;
@@ -138,7 +169,6 @@ function addInto(to,from){
   else to[c.id]=[...new Set([...(a?a.split(", "):[]),b])].join(", ");
  }
 }
-// safe formula: sirf numbers, operators aur "text"
 function calc(c,row){
  const e=c.formula.replace(/\{([^}]+)\}/g,(_,n)=>{
   if(n==="TARGET")return `(${Number(S.target)||0})`;
@@ -148,66 +178,124 @@ function calc(c,row){
  if(!/^[\d\s.+\-*\/()<>=!?:&|]*$/.test(e.replace(/"[^"\\]*"/g,"")))return "Formula error";
  try{const r=Function("return "+e)();return typeof r==="number"&&!isFinite(r)?0:r}catch{return "Formula error"}
 }
+// date range + campaign ke andar ki saari entries
+function flat(nc){
+ const o=[],f=$("from").value,t=$("to").value;
+ for(const [d,x] of Object.entries(days))if((!f||d>=f)&&(!t||d<=t))x.rows.forEach((v,i)=>{if(nc||!camp||(v.campaign||"-")===camp)o.push({d,i,v})});
+ return o;
+}
 function merged(){
- const g=new Map(), n=nameCol()?.id;
- for(const r of recs){
-  const k=norm(r.v[n]||r.id);
-  if(!g.has(k))g.set(k,{_k:k});
-  addInto(g.get(k),r.v);
- }
- const q=norm($("search").value);
- return [...g.values()].map(row=>{for(const c of S.cols)if(c.formula)row[c.id]=calc(c,row);return row}).filter(r=>r._k.includes(q));
+ const g=new Map(),n=nameCol()?.id,q=norm($("search").value);
+ for(const r of flat()){const k=norm(r.v[n]||"?");if(!g.has(k))g.set(k,{_k:k});addInto(g.get(k),r.v)}
+ return [...g.values()].map(row=>{S.cols.forEach(c=>{if(c.formula)row[c.id]=calc(c,row)});return row}).filter(r=>r._k.includes(q));
 }
 const fmt=(c,x)=>c.type==="duration"?hms(x):c.type==="number"?Math.round((x||0)*100)/100:x??"";
 const cls=(c,x)=>c.id==="vari"?(x<0?"neg":"pos"):c.id==="status"?(x==="Target Achieved"?"pos":"neg"):"";
-const signed=x=>x>0?"+"+x:x;
-const table=(head,rows)=>`<div class="wrap"><table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr>${rows.join("")||'<tr><td colspan="99">Is month ka data nahi hai. Excel import karein.</td></tr>'}</table></div>`;
+const table=(head,rows)=>`<div class="wrap"><table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr>${rows.join("")||'<tr><td colspan="99">Is range ka data nahi hai. Excel import karein.</td></tr>'}</table></div>`;
 
+// ---------- Charts ----------
+const box=(id,t,h)=>`<div class="ch" id="c_${id}"><div class="bar"><b style="flex:1">${t}</b><button class="alt np" data-png="c_${id}">Picture</button></div>${h}</div>`;
+const bars=(items,tg,f=x=>x)=>{
+ const mx=Math.max(1,tg||0,...items.map(i=>i[2]));
+ return items.map(([k,nm,v])=>`<div class="br" data-a="${esc(k)}"><span title="${esc(nm)}">${esc(nm)}</span><div class="tr"><i style="width:${v/mx*100}%;background:${tg?(v<tg?"#b42318":"#067647"):"#ee1c25"}"></i>${tg?`<u style="left:${tg/mx*100}%"></u>`:""}</div><span>${f(v)}</span></div>`).join("")||"Data nahi hai";
+};
+const donut=(a,t)=>`<div style="display:flex;align-items:center;gap:16px"><svg viewBox="0 0 100 100" width="170"><circle cx="50" cy="50" r="40" fill="none" stroke="#b42318" stroke-width="16"/><circle cx="50" cy="50" r="40" fill="none" stroke="#067647" stroke-width="16" stroke-dasharray="${t?251.3*a/t:0} 251.3" transform="rotate(-90 50 50)"/><text x="50" y="55" text-anchor="middle" font-size="15">${t?Math.round(a/t*100):0}%</text></svg><div><p class="pos">● Achieved: ${a}</p><p class="neg">● Pending: ${t-a}</p></div></div>`;
+const chips=()=>{
+ const m=new Map();
+ flat(1).forEach(r=>{const c=r.v.campaign||"-";(m.get(c)||m.set(c,new Set()).get(c)).add(norm(r.v.agent_full_name||""))});
+ const all=new Set([...m.values()].flatMap(s=>[...s]));
+ return `<div class="chips"><button class="${camp?"":"on"}" data-camp="">All - ${all.size}</button>${[...m].map(([c,s])=>`<button class="${camp===c?"on":""}" data-camp="${esc(c)}">${esc(c)} - ${s.size}</button>`).join("")}</div>`;
+};
+const rtable=d=>{
+ const n=nameCol()?.id,s=k=>d.reduce((a,r)=>a+(+r[k]||0),0),
+ tr=(k,nm,a,b,c,t)=>`<tr ${k?`data-a="${esc(k)}"`:""}><${t}>${esc(nm)}</${t}><${t} class="${a<0?"neg":"pos"}">${signed(a)}</${t}><${t}>${b}</${t}><${t}>${c}</${t}></tr>`;
+ return `<div class="wrap"><table><tr>${["Agent Name","Sum of Varience","Sum of MTD Target","Sum of MTD Achived"].map(h=>`<th>${h}</th>`).join("")}</tr>${[...d].sort((a,b)=>b.vari-a.vari).map(r=>tr(r._k,r[n]||r._k,r.vari||0,r.tgt||0,r.ach||0,"td")).join("")||'<tr><td colspan="4">Is range ka data nahi hai. Excel import karein.</td></tr>'}${d.length?tr("","Grand Total",s("vari"),s("tgt"),s("ach"),"th"):""}</table></div>`;
+};
+
+const dm=x=>x.split("-").reverse().join("-");
+const mEnd=m=>m+"-"+String(new Date(+m.slice(0,4),+m.slice(5),0).getDate()).padStart(2,"0");
+function printEl(el){
+ const w=open("","_blank");if(!w)return alert("Pop-up allow karein, phir Print dabayein.");
+ w.document.write(`<html><head><title>${esc(rng())}</title><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">${document.querySelector("style").outerHTML}<style>body{padding:16px;background:#fff}.np{display:none!important}.wrap{max-height:none;overflow:visible}</style></head><body>${el.outerHTML}</body></html>`);
+ w.document.close();setTimeout(()=>w.print(),600);
+}
 // ---------- Views ----------
 function render(){
  if(!me)return;
- document.querySelectorAll(".adm").forEach(e=>e.hidden=!isAdmin());
- const tabs=["Dashboard","Data","AI",...(isAdmin()?["Settings","Users"]:[])];
- $("nav").innerHTML=tabs.map(t=>`<button class="${t===tab?"":"alt"}" data-tab="${t}">${t}</button>`).join("");
+ document.querySelectorAll(".wr").forEach(e=>e.hidden=!canw());
+ const g=a=>`<div class="nv">${a.map(t=>`<button class="${t===tab?"on":""}" data-tab="${t}">${t}</button>`).join("")}</div>`;
+ $("nav").innerHTML="<h3>Report</h3>"+g(["Dashboard","Data","Days"])+(isAdmin()?"<h3>Admin</h3>"+g(["Settings","Users"]):"");
  const v=$("view");
- if(tab==="Dashboard"){
-  const d=merged().sort((a,b)=>(b.vari||0)-(a.vari||0));
-  const sum=k=>d.reduce((s,r)=>s+(Number(r[k])||0),0);
-  const tr=(n,a,b,c,t="td")=>`<tr><${t}>${esc(n)}</${t}><${t} class="${a<0?"neg":"pos"}">${signed(a)}</${t}><${t}>${b}</${t}><${t}>${c}</${t}></tr>`;
-  const n=nameCol()?.id;
-  v.innerHTML=`<div class="bar">Agents: <b>${d.length}</b> Achieved: <b class="pos">${d.filter(r=>r.vari>=0).length}</b> Pending: <b class="neg">${d.filter(r=>r.vari<0).length}</b></div>`+
-  table(["Agent Name","Sum of Varience","Sum of MTD Target","Sum of MTD Achived"],d.length?[...d.map(r=>tr(r[n],r.vari||0,r.tgt||0,r.ach||0)),tr("Grand Total",sum("vari"),sum("tgt"),sum("ach"),"th")]:[]);
- }else if(tab==="Data"){
+ if(tab==="Dashboard")dash(v);
+ else if(tab==="Data"){
   const cs=S.cols.filter(c=>c.show);
-  v.innerHTML=table([...cs.map(c=>c.name),...(isAdmin()?["Action"]:[])],merged().map(r=>`<tr>${cs.map(c=>`<td class="${cls(c,r[c.id])}">${esc(c.id==="vari"?signed(r[c.id]):fmt(c,r[c.id]))}</td>`).join("")}${isAdmin()?`<td><button data-rows="${esc(r._k)}">Edit / Delete</button></td>`:""}</tr>`));
- }else if(tab==="AI"){
-  v.innerHTML=`<div class="bar"><textarea id="q" rows="3" style="flex:1">Is month ki team performance batao aur pending agents ke liye sujhav do.</textarea><button id="ask">AI se poochho</button></div><div id="ans"></div>`;
+  v.innerHTML=chips()+`<div class="wrap"><table><thead><tr>${cs.map(c=>`<th data-s="${c.id}">${esc(c.name)}${sort.id===c.id?(sort.d>0?" ▲":" ▼"):""}</th>`).join("")}</tr><tr class="f">${cs.map(c=>`<th><input data-ff="${c.id}" placeholder="filter (>10, <5)" value="${esc(FL[c.id]||"")}"></th>`).join("")}</tr></thead><tbody id="tb"></tbody></table></div>`;
+  fill();
+ }else if(tab==="Days"){
+  const m=$("month").value,ks=Object.keys(days).sort(),miss=[];
+  for(let i=1;i<=+(ks.at(-1)||"0000-00-00").slice(8);i++)if(!days[m+"-"+String(i).padStart(2,"0")])miss.push(i);
+  v.innerHTML=`<div class="bar">Loaded days: <b>${ks.length}</b> &nbsp; Missing (last loaded day tak): <b class="neg">${miss.join(", ")||"none"}</b>${isAdmin()?'<button class="alt" id="mig">Purana data copy</button>':""}</div>`+
+  table(["Date","Agent rows","Inbound Calls","Total Calls","File","Imported",...(canw()?["Action"]:[])],[...ks].reverse().map(k=>{const r=days[k].rows,s=f=>r.reduce((a,x)=>a+(+x[f]||0),0);return `<tr data-day="${k}"><td>${k}</td><td>${r.length}</td><td>${s("inbound_calls")}</td><td>${s("total_calls")}</td><td>${esc(days[k].file||"purana data")}</td><td>${days[k].at?new Date(days[k].at).toLocaleString("en-GB"):"-"}</td>${canw()?`<td><button class="del" data-dd="${k}">Delete day</button></td>`:""}</tr>`}));
  }else if(tab==="Settings"){
-  v.innerHTML=`<div class="bar">MTD Target <input id="stg" type="number" value="${esc(S.target)}">AI model <input id="smd" value="${esc(S.model)}"><button id="save">Save settings</button><button class="alt" id="newc">Column add</button><button class="del" id="reset">Default reset</button></div>
-  <div class="bar">Formula me column ka naam {Inbound Calls} aise likhein. {TARGET} = MTD Target. Duration seconds me ginta hai.</div>`+
+  v.innerHTML=`<div class="bar">MTD Target <input id="stg" type="number" value="${esc(S.target)}"><button id="save">Save settings</button><button class="alt" id="newc">Column add</button><button class="del" id="reset">Default reset</button></div>
+  <div class="bar">Formula me column ka naam {Inbound Calls} aise likhein. {TARGET} = MTD Target. Duration seconds me ginta hai. Naya column Excel header ke naam se import hoga.</div>`+
   table(["Column name","Type","Formula (khali = Excel/manual data)","Show","Order / Delete"],S.cols.map((c,i)=>`<tr data-i="${i}"><td><input class="cn" value="${esc(c.name)}"></td><td><select class="ct">${["text","number","duration","date"].map(t=>`<option ${t===c.type?"selected":""}>${t}</option>`).join("")}</select></td><td><input class="cf" size="38" value="${esc(c.formula)}"></td><td><input type="checkbox" class="cs" ${c.show?"checked":""}></td><td><button data-mv="-1">↑</button> <button data-mv="1">↓</button> <button class="del" data-rm>Delete</button></td></tr>`));
  }else users();
+}
+function dash(v){
+ const d=merged(),n=nameCol()?.id,sum=k=>d.reduce((s,r)=>s+(+r[k]||0),0),ok=d.filter(r=>r.vari>=0).length;
+ const top=f=>d.map(r=>[r._k,r[n]||r._k,f(r)]).sort((a,b)=>b[2]-a[2]);
+ const dd=Object.keys(days).filter(k=>k>=$("from").value&&k<=$("to").value).length,tot=Math.round((new Date($("to").value)-new Date($("from").value))/864e5)+1;
+ const tr={};flat().forEach(r=>tr[r.d]=(tr[r.d]||0)+(+r.v.inbound_calls||0));
+ const ds=Object.keys(tr).sort(),mx=Math.max(1,...ds.map(k=>tr[k]));
+ const trend=ds.length?`<div style="display:flex;align-items:flex-end;gap:3px;height:150px">${ds.map(k=>`<div data-day="${k}" title="${k}: ${tr[k]}" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:10px;cursor:pointer;height:100%"><div style="width:100%;height:${tr[k]/mx*115}px;background:#ee1c25;border-radius:3px 3px 0 0"></div>${+k.slice(8)}</div>`).join("")}</div>`:"Data nahi hai";
+ const cards=[["Total Agents",d.length,"all"],["Target Achieved",ok,"ok"],["Target Pending",d.length-ok,"pend"],["Total Calls",sum("total_calls"),"all"],["Inbound (MTD Achieved)",sum("ach"),"all"],["Connect %",pc(sum("connected_calls"),sum("total_calls"))+"%","all"],["Utilization % (Talk/Login)",pc(sum("talk_duration"),sum("total_login_time"))+"%","all"],["Days Loaded",dd+" / "+tot,"days"]];
+ const CH=[["ach","Target vs Achieved (Inbound)",()=>bars(top(r=>r.ach||0),+S.target)],
+  ["stat","Target Status",()=>donut(ok,d.length)],
+  ["trend","Daily Inbound Trend (click = us din ki entries)",()=>trend],
+  ["util","Utilization % (Talk / Login)",()=>bars(top(r=>pc(r.talk_duration,r.total_login_time)),0,x=>x+"%")],
+  ["conn","Connect % (Connected / Total)",()=>bars(top(r=>pc(r.connected_calls,r.total_calls)),0,x=>x+"%")],
+  ["brk","Break Time (hours)",()=>bars(top(r=>Math.round((r.total_break_duration||0)/36)/100),0,x=>x+"h")]];
+ v.innerHTML=chips()+(ds.length?`<div class="bar">Report: <b>${dm(ds[0])}</b> se <b>${dm(ds.at(-1))}</b> tak (Day-1 = ${dm(ds.at(-1))}) · ${ds.length} din</div>`:"")+`<div class="cards">${cards.map(([t,x,k])=>`<div class="card" data-k="${k}"><small>${t}</small><b>${x}</b></div>`).join("")}</div>
+ <div class="chips">Charts: ${CH.map(([id,t])=>`<button class="${HC[id]?"":"on"}" data-tg="${id}">${HC[id]?"☐":"☑"} ${t.split(" (")[0]}</button>`).join("")}</div>
+ <div class="chg">${CH.filter(c=>!HC[c[0]]).map(([id,t,f])=>box(id,t,f())).join("")}</div><div id="c_rep"><div class="bar"><h3 style="flex:1;margin:0">Agent Report (${ds.length?dm(ds[0])+" se "+dm(ds.at(-1)):"Month Total"})</h3><button class="alt np" data-pr="c_rep">Print</button><button class="alt np" data-png="c_rep">Picture</button><button class="alt np" data-pdf="c_rep">PDF</button></div>${rtable(d)}</div>`;
+}
+function fill(){
+ const cs=S.cols.filter(c=>c.show);let d=merged();
+ for(const c of cs){
+  const f=(FL[c.id]||"").trim().toLowerCase();if(!f)continue;
+  d=d.filter(r=>{
+   const m=f.match(/^([<>]=?|=)\s*(-?[\d.]+)$/),x=r[c.id];
+   if(m){const a=+x,t=+m[2];return m[1]===">"?a>t:m[1]===">="?a>=t:m[1]==="<"?a<t:m[1]==="<="?a<=t:a===t}
+   return String(fmt(c,x)).toLowerCase().includes(f);
+  });
+ }
+ if(sort.id)d.sort((a,b)=>(a[sort.id]>b[sort.id]?1:-1)*sort.d);
+ $("tb").innerHTML=d.map(r=>`<tr data-a="${esc(r._k)}">${cs.map(c=>`<td class="${cls(c,r[c.id])}">${esc(c.id==="vari"?signed(r[c.id]):fmt(c,r[c.id]))}</td>`).join("")}</tr>`).join("")||'<tr><td colspan="99">Koi row match nahi hui.</td></tr>';
 }
 async function users(){
  const s=await F.getDocs(F.collection(db,"users"));
  if(tab!=="Users")return;
- $("view").innerHTML=`<div class="bar"><input id="un" placeholder="Name"><input id="ue" type="email" placeholder="Email"><input id="up" type="password" placeholder="Password (6+)"><select id="ur"><option>user</option><option>admin</option></select><button id="mk">Account banayein</button></div>`+
- table(["Name","Email","Role","Active","Password"],s.docs.map(d=>{const u=d.data(),dis=d.id===SUPER?"disabled":"";return `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td><select data-u="${d.id}" data-f="role" ${dis}>${["user","admin"].map(r=>`<option ${r===u.role?"selected":""}>${r}</option>`).join("")}</select></td><td><input type="checkbox" data-u="${d.id}" data-f="active" ${u.active?"checked":""} ${dis}></td><td><button data-reset="${esc(u.email)}">Reset mail</button></td></tr>`}));
+ $("view").innerHTML=`<div class="bar"><input id="un" placeholder="Name"><input id="ue" type="email" placeholder="Email"><input id="up" type="password" placeholder="Password (6+)"><select id="ur"><option value="user">user (sirf dekhna + download)</option><option value="manager">manager (import/edit/delete data)</option><option value="admin">admin (sab kuch)</option></select><button id="mk">Account banayein</button></div>`+
+ table(["Name","Email","Role","Active","Password"],s.docs.map(d=>{const u=d.data(),dis=d.id===SUPER?"disabled":"";return `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td><select data-u="${d.id}" data-f="role" ${dis}>${["user","manager","admin"].map(r=>`<option ${r===u.role?"selected":""}>${r}</option>`).join("")}</select></td><td><input type="checkbox" data-u="${d.id}" data-f="active" ${u.active?"checked":""} ${dis}></td><td><button data-reset="${esc(u.email)}">Reset mail</button></td></tr>`}));
 }
 
 // ---------- Data ----------
 function load(){
  unRec?.();
- unRec=F.onSnapshot(F.query(F.collection(db,"records"),F.where("month","==",$("month").value)),s=>{recs=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==="Dashboard"||tab==="Data")render()},fail);
+ const m=$("month").value;
+ camp="";$("from").value=m+"-01";
+ $("to").value=m+"-"+String(new Date(+m.slice(0,4),+m.slice(5),0).getDate()).padStart(2,"0");
+ // ek din = ek document, isliye poore mahine ke sirf ~30 reads
+ unRec=F.onSnapshot(F.query(F.collection(db,"days"),F.where("month","==",m)),s=>{days={};s.docs.forEach(d=>days[d.id]=d.data());if(["Dashboard","Data","Days"].includes(tab))render()},fail);
 }
-const fail=e=>alert("Error: "+e.message);
 async function batch(items,fn){
  for(let i=0;i<items.length;i+=400){const b=F.writeBatch(db);items.slice(i,i+400).forEach(x=>fn(b,x));await b.commit()}
 }
 async function importFile(file){
  const wb=XLSX.read(await file.arrayBuffer(),{raw:true});
  const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""});
- const out=new Map();
+ const by={};
  for(const raw of rows){
   const h=Object.fromEntries(Object.entries(raw).map(([k,x])=>[norm(k),x]));
   const v={};
@@ -217,71 +305,115 @@ async function importFile(file){
    if(x!==undefined)v[c.id]=parse(x,c.type);
   }
   if(!v.agent_full_name||!/^\d{4}-\d{2}-\d{2}$/.test(v.report_date))continue;
-  // same date+agent+campaign dobara import ho to replace hoga, double nahi
-  const id=[v.report_date,norm(v.agent_full_name),norm(v.campaign||"")].join("_").replace(/\//g,"-");
-  if(out.has(id))addInto(out.get(id),v);else out.set(id,v);
+  const o=by[v.report_date]||(by[v.report_date]=new Map()),id=norm(v.agent_full_name)+"|"+norm(v.campaign||"");
+  if(o.has(id))addInto(o.get(id),v);else o.set(id,v);
  }
- if(!out.size)return alert("Valid row nahi mili. 'Report Date' aur 'Agent Full Name' header check karein.");
- await batch([...out],(b,[id,v])=>b.set(F.doc(db,"records",id),{month:v.report_date.slice(0,7),v}));
- $("month").value=[...out.values()][0].report_date.slice(0,7);load();
- alert(out.size+" rows save ho gayi");
+ const ds=Object.keys(by).sort(),done=[],skip=[];
+ if(!ds.length)return alert("Valid row nahi mili. 'Report Date' aur 'Agent Full Name' header check karein.");
+ for(const d of ds){
+  // same din ka data pehle se ho to import nahi hoga
+  if((await F.getDoc(F.doc(db,"days",d))).exists()){skip.push(d);continue}
+  await F.setDoc(F.doc(db,"days",d),{month:d.slice(0,7),rows:[...by[d].values()],file:file.name,at:Date.now()});done.push(d);
+ }
+ if(done.length){$("month").value=done[0].slice(0,7);load()}
+ alert((done.length?"Import hua: "+done.join(", "):"Kuch import nahi hua")+(skip.length?"\nDuplicate din skip hue (pehle se hai): "+skip.join(", ")+"\nBadalna ho to Days tab se woh din delete karke dobara import karein.":""));
 }
-function editRow(r){
- const cs=S.cols.filter(c=>!c.formula), d=$("dlg");
- d.innerHTML=`<form method="dialog"><h3>${r?"Row edit":"Nayi row"}</h3><div class="grid">${cs.map(c=>`<label>${esc(c.name)}<input name="${esc(c.id)}" ${c.type==="date"?'type="date" required':c.id==="agent_full_name"?"required":""} value="${esc(r?(c.type==="duration"?hms(r.v[c.id]):r.v[c.id]??""):"")}"></label>`).join("")}</div><p><button value="ok">Save</button> <button class="alt" value="x" formnovalidate>Cancel</button></p></form>`;
- d.firstChild.onsubmit=async e=>{
+function showRows(t,list){
+ const cs=S.cols.filter(c=>!c.formula&&c.show&&c.id!=="report_date"),w=canw();
+ $("dlg").innerHTML=`<div class="bar"><h3 style="flex:1;margin:0">${esc(t)} (${list.length} entries)</h3><form method="dialog"><button class="alt">Close</button></form></div><div class="wrap"><table><tr><th>Date</th>${cs.map(c=>`<th>${esc(c.name)}</th>`).join("")}${w?"<th>Action</th>":""}</tr>${list.map(r=>`<tr><td>${r.d}</td>${cs.map(c=>`<td>${esc(fmt(c,r.v[c.id]))}</td>`).join("")}${w?`<td><button data-e="${r.d}|${r.i}">Edit</button> <button class="del" data-x="${r.d}|${r.i}">Delete</button></td>`:""}</tr>`).join("")}</table></div>`;
+ $("dlg").showModal();
+}
+function editRow(d,i){
+ const cs=S.cols.filter(c=>!c.formula),r=d?days[d].rows[i]:null;
+ $("dlg").innerHTML=`<form method="dialog"><h3>${r?"Row edit":"Nayi row"}</h3><div class="grid">${cs.map(c=>`<label>${esc(c.name)}<input name="${esc(c.id)}" ${c.type==="date"?`type="date" required ${r?"readonly":""}`:c.id==="agent_full_name"?"required":""} value="${esc(r?(c.type==="duration"?hms(r[c.id]):r[c.id]??""):c.type==="date"?$("from").value:"")}"></label>`).join("")}</div><p><button value="ok">Save</button> <button class="alt" value="x" formnovalidate>Cancel</button></p></form>`;
+ $("dlg").firstChild.onsubmit=async e=>{
   if(e.submitter.value!=="ok")return;
-  const data=new FormData(e.target), v={...r?.v};
-  cs.forEach(c=>v[c.id]=parse(data.get(c.id),c.type));
-  const ref=r?F.doc(db,"records",r.id):F.doc(F.collection(db,"records"));
-  await F.setDoc(ref,{month:String(v.report_date||$("month").value).slice(0,7),v}).catch(fail);
+  const f=new FormData(e.target),v={...r};
+  cs.forEach(c=>v[c.id]=parse(f.get(c.id),c.type));
+  const dt=v.report_date,rows=[...(days[dt]?.rows||[])];
+  if(dt.slice(0,7)!==$("month").value)return alert("Pehle woh month select karein, phir row add karein.");
+  if(r)rows[i]=v;
+  else if(rows.some(x=>norm(x.agent_full_name)===norm(v.agent_full_name)&&norm(x.campaign||"")===norm(v.campaign||"")))return alert("Is din ka yeh agent/campaign pehle se hai (duplicate).");
+  else rows.push(v);
+  await F.setDoc(F.doc(db,"days",dt),{month:dt.slice(0,7),rows},{merge:true}).catch(fail);
  };
- d.showModal();
-}
-function showRows(k){
- const n=nameCol()?.id, d=$("dlg");
- d.innerHTML=`<h3>Is agent ki entries</h3>${recs.filter(r=>norm(r.v[n]||r.id)===k).map(r=>`<p>${esc(r.v.report_date)} | ${esc(r.v.campaign)} | Inbound ${esc(r.v.inbound_calls)} <button data-edit="${esc(r.id)}">Edit</button> <button class="del" data-del="${esc(r.id)}">Delete</button></p>`).join("")}<form method="dialog"><button class="alt">Close</button></form>`;
- d.showModal();
+ $("dlg").showModal();
 }
 function readSettings(){
- S.target=Number($("stg").value)||0;S.model=$("smd").value.trim();
+ S.target=Number($("stg").value)||0;
  const renames=[];
  document.querySelectorAll("tr[data-i]").forEach(tr=>{
-  const c=S.cols[tr.dataset.i], q=s=>tr.querySelector(s), name=q(".cn").value.trim()||c.name;
+  const c=S.cols[tr.dataset.i],q=s=>tr.querySelector(s),name=q(".cn").value.trim()||c.name;
   if(name!==c.name)renames.push([c.name,name]);
   Object.assign(c,{name,type:q(".ct").value,formula:q(".cf").value.trim(),show:q(".cs").checked});
  });
  for(const [a,b] of renames)S.cols.forEach(c=>c.formula=c.formula.replaceAll(`{${a}}`,`{${b}}`));
 }
-async function askAI(){
- const box=$("ans"), cs=S.cols.filter(c=>c.show);
- box.textContent="Soch raha hai...";
+// Picture / PDF: jitna range screen par hai utna hi export hoga
+async function shot(el,name,pdf){
+ el.classList.add("full");const w0=el.style.width;
  try{
-  const ai=await import(V+"ai.js");
-  const model=ai.getGenerativeModel(ai.getAI(app,{backend:new ai.GoogleAIBackend()}),{model:S.model});
-  const data=merged().map(r=>Object.fromEntries(cs.map(c=>[c.name,fmt(c,r[c.id])])));
-  const res=await model.generateContent(`Call center CRM analyst ho. Hinglish me chhota jawab do, sirf is data se.\nData: ${JSON.stringify(data)}\nSawal: ${$("q").value}`);
-  box.textContent=res.response.text();
- }catch(e){box.textContent="AI error: "+e.message+"\nFirebase Console me AI Logic aur App Check setup check karein."}
+  el.style.width=el.scrollWidth+"px";const sc=Math.min(2,15000/Math.max(el.scrollWidth,el.scrollHeight)),c=await html2canvas(el,{scale:sc,backgroundColor:"#f2f5f7",ignoreElements:n=>n.classList&&n.classList.contains("np")});
+  if(!pdf){const a=document.createElement("a");a.href=c.toDataURL("image/png");a.download=name+".png";a.click();return}
+  const w=c.width/sc,h=c.height/sc,p=new window.jspdf.jsPDF({orientation:w>h?"l":"p",unit:"px",format:[w,h],hotfixes:["px_scaling"]});
+  p.addImage(c.toDataURL("image/jpeg",.92),"JPEG",0,0,w,h);p.save(name+".pdf");
+ }finally{el.classList.remove("full");el.style.width=w0}
 }
+const rng=()=>`CRM_${$("from").value}_to_${$("to").value}`;
 
+async function migrate(auto){
+ try{
+  const s=await F.getDocs(F.collection(db,"records")),by={};
+  s.docs.forEach(d=>{const r=d.data().v;if(r?.report_date)(by[r.report_date]||(by[r.report_date]=[])).push(r)});
+  const ks=Object.keys(by).sort();let n=0,k=0;
+  for(const d of ks){
+   if((await F.getDoc(F.doc(db,"days",d))).exists()){k++;continue}
+   await F.setDoc(F.doc(db,"days",d),{month:d.slice(0,7),rows:by[d]});n++;
+  }
+  if(ks.length){$("month").value=ks.at(-1).slice(0,7);load()}
+  if(!auto||n)alert(ks.length?"Purana data: "+n+" din copy hue, "+k+" din pehle se the.":"Purane 'records' me koi data nahi mila.");
+  return true;
+ }catch(e){alert("Copy fail: "+e.message+"\nFirestore Rules me records wali line publish ki hai ya nahi, check karein.")}
+}
 // ---------- Events ----------
 document.addEventListener("click",async e=>{
- const b=e.target.closest("button");if(!b||!me)return;
- const x=b.dataset;
+ const b=e.target.closest("button,[data-a],[data-day],[data-k],[data-s]");if(!b||!me)return;
+ const x=b.dataset,n=nameCol()?.id;
  try{
   if(x.tab){tab=x.tab;render()}
-  else if(x.rows!==undefined)showRows(x.rows);
-  else if(x.edit){$("dlg").close();editRow(recs.find(r=>r.id===x.edit))}
-  else if(x.del&&confirm("Delete karein?")){await F.deleteDoc(F.doc(db,"records",x.del));$("dlg").close()}
-  else if(b.id==="add")editRow();
-  else if(b.id==="wipe"&&confirm($("month").value+" ka poora data delete karein?"))await batch(recs,(w,r)=>w.delete(F.doc(db,"records",r.id)));
-  else if(b.id==="exp"){
-   const cs=S.cols.filter(c=>c.show), wb=XLSX.utils.book_new();
-   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(merged().map(r=>Object.fromEntries(cs.map(c=>[c.name,fmt(c,r[c.id])])))),"CRM");
-   XLSX.writeFile(wb,`CRM_${$("month").value}.xlsx`);
+  else if(x.camp!==undefined){camp=x.camp;render()}
+  else if(x.tg){HC[x.tg]=!HC[x.tg];try{localStorage.hc=JSON.stringify(HC)}catch{}render()}
+  else if(x.png)shot($(x.png),x.png)
+  else if(x.pr)printEl($(x.pr))
+  else if(x.pdf)shot($(x.pdf),x.pdf,true)
+  else if(x.k){FL=x.k==="ok"?{status:"Target Achieved"}:x.k==="pend"?{status:"Target Pending"}:{};tab=x.k==="days"?"Days":"Data";render()}
+  else if(x.s){sort=sort.id===x.s?{id:x.s,d:-sort.d}:{id:x.s,d:1};render()}
+  else if(x.a!==undefined){const l=flat().filter(r=>norm(r.v[n]||"?")===x.a).sort((p,q)=>p.d<q.d?-1:1);showRows(l[0]?.v[n]||x.a,l)}
+  else if(x.day&&!x.dd)showRows(x.day,flat().filter(r=>r.d===x.day))
+  else if(x.dd){if(confirm(x.dd+" ka data delete karein?"))await F.deleteDoc(F.doc(db,"days",x.dd))}
+  else if(x.e){const [d,i]=x.e.split("|");$("dlg").close();editRow(d,+i)}
+  else if(x.x){
+   if(!confirm("Delete karein?"))return;
+   const [d,i]=x.x.split("|"),rows=days[d].rows.filter((_,j)=>j!=i);
+   await (rows.length?F.setDoc(F.doc(db,"days",d),{month:d.slice(0,7),rows},{merge:true}):F.deleteDoc(F.doc(db,"days",d)));$("dlg").close();
   }
-  else if(b.id==="ask")askAI();
+  else if(b.id==="add")editRow();
+  else if(b.id==="wipe"&&confirm($("month").value+" ka poora data delete karein?"))await batch(Object.keys(days),(w,d)=>w.delete(F.doc(db,"days",d)));
+  else if(b.id==="exp"){
+   const cs=S.cols.filter(c=>c.show),raw=cs.filter(c=>!c.formula),wb=XLSX.utils.book_new();
+   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(merged().map(r=>Object.fromEntries(cs.map(c=>[c.name,fmt(c,r[c.id])])))),"Agent Summary");
+   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(flat().map(r=>({Date:r.d,...Object.fromEntries(raw.map(c=>[c.name,fmt(c,r.v[c.id])]))}))),"Daily Data");
+   XLSX.writeFile(wb,rng()+".xlsx");
+  }
+  else if(b.id==="mig"&&confirm("Purane app ka data (records) naye format me copy karein? Jo din pehle se hain woh skip honge."))await migrate();
+  else if(b.id==="prt")printEl($("view"));
+  else if(b.id==="prv"||b.id==="nxt"||b.id==="lat"){
+   const ks=Object.keys(days).sort(),eff=ks.filter(k=>k<=$("to").value).at(-1),
+   t=b.id==="lat"?mEnd($("month").value):b.id==="prv"?ks.filter(k=>k<eff).at(-1):ks.find(k=>k>eff);
+   if(t){$("to").value=t;render()}
+  }
+  else if(b.id==="pdf")shot($("view"),rng(),true);
+  else if(b.id==="png")shot($("view"),rng());
   else if(b.id==="save"){readSettings();await F.setDoc(F.doc(db,"settings","config"),S);alert("Saved")}
   else if(b.id==="newc"){readSettings();S.cols.push({...col("New Column "+(S.cols.length+1),"text"),id:"c"+Date.now()});render()}
   else if(x.mv){readSettings();const i=+b.closest("tr").dataset.i,j=i+ +x.mv;if(S.cols[j])[S.cols[i],S.cols[j]]=[S.cols[j],S.cols[i]];render()}
@@ -289,8 +421,7 @@ document.addEventListener("click",async e=>{
   else if(b.id==="reset"&&confirm("Default columns wapas layein?")){S=structuredClone(DEF);await F.setDoc(F.doc(db,"settings","config"),S);render()}
   else if(b.id==="mk"){
    const [name,email,pass,role]=["un","ue","up","ur"].map(i=>$(i).value.trim());
-   // alag app instance, taaki admin logout na ho
-   const second=initializeApp(cfg,"new"+Date.now()), a2=A.getAuth(second);
+   const second=initializeApp(cfg,"new"+Date.now()),a2=A.getAuth(second);
    await A.setPersistence(a2,A.inMemoryPersistence);
    const c=await A.createUserWithEmailAndPassword(a2,email,pass);
    await F.setDoc(F.doc(db,"users",c.user.uid),{name,email,role,active:true});
@@ -303,15 +434,20 @@ document.addEventListener("change",e=>{
  const x=e.target.dataset;
  if(x.u)F.updateDoc(F.doc(db,"users",x.u),{[x.f]:x.f==="active"?e.target.checked:e.target.value}).catch(fail);
 });
-$("file").onchange=e=>{const f=e.target.files[0];if(f&&isAdmin())importFile(f).catch(fail);e.target.value=""};
+document.addEventListener("input",e=>{
+ const f=e.target.dataset.ff;
+ if(f!==undefined){FL[f]=e.target.value;fill()}
+});
+$("file").onchange=e=>{const f=e.target.files[0];if(f&&canw())importFile(f).catch(fail);e.target.value=""};
 $("month").value=new Date().toLocaleDateString("en-CA").slice(0,7);
 $("month").onchange=load;
-$("search").oninput=()=>{if(tab==="Dashboard"||tab==="Data")render()};
+$("from").onchange=$("to").onchange=render;
+$("search").oninput=()=>{if(tab==="Data")fill();else if(tab==="Dashboard")render()};
 $("out").onclick=()=>A.signOut(auth);
 $("login").onsubmit=e=>{e.preventDefault();$("err").textContent="Login ho raha hai...";A.signInWithEmailAndPassword(auth,$("em").value,$("pw").value).catch(x=>$("err").textContent="Login fail: "+x.code)};
 
 A.onAuthStateChanged(auth,async user=>{
- unsub.forEach(f=>f());unsub=[];unRec?.();me=null;recs=[];
+ unsub.forEach(f=>f());unsub=[];unRec?.();me=null;days={};
  $("app").hidden=true;$("login").hidden=false;$("dlg").close();
  if(!user)return;
  try{
@@ -325,7 +461,7 @@ A.onAuthStateChanged(auth,async user=>{
   $("who").textContent=`${p.name} (${p.role})`;
   $("login").hidden=true;$("app").hidden=false;$("pw").value="";
   unsub.push(F.onSnapshot(F.doc(db,"settings","config"),s=>{S=s.exists()?s.data():structuredClone(DEF);render()},fail));
-  load();render();
+  load();render();if(isAdmin()&&!(()=>{try{return localStorage.mig}catch{}})())migrate(true).then(ok=>{if(ok)try{localStorage.mig=1}catch{}});
  }catch(e){$("err").textContent="Error: "+(e.code||"")+" "+e.message+" (Firestore Database aur rules check karein)"}
 });
 </script>
